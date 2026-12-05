@@ -1,36 +1,95 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Tuşla – Türkçe Yazma Hızı Testi (WPM)
 
-## Getting Started
+[![CI](https://github.com/yigitkrkyaa/tusla/actions/workflows/ci.yml/badge.svg)](https://github.com/yigitkrkyaa/tusla/actions/workflows/ci.yml)
+[![Lisans: MIT](https://img.shields.io/badge/lisans-MIT-blue.svg)](LICENSE)
 
-First, run the development server:
+Türkçe ve İngilizce metinlerle **yazma hızını (WPM)** ve **doğruluğunu** ölçen, tamamen tarayıcıda çalışan bir web uygulaması. Reklam, takip, giriş/kayıt yok; sonuçlar sadece senin tarayıcında (localStorage) saklanır.
+
+> Uygulamanın adı tek bir sabitte tutulur: [`lib/config.ts`](lib/config.ts) içindeki `APP_NAME`.
+
+## Özellikler
+
+- **Modlar:** süre (15 / 30 / 60 / 120 sn), kelime (10 / 25 / 50 / 100), cümle (özgün cümleler ve Türk atasözleri)
+- **Dil:** Türkçe (1187 kelime) ve İngilizce (1166 kelime)
+- **Seçenekler:** noktalama, sayılar, kolay / normal / zor zorluk
+- **Türkçe karakter desteği:** `ç ğ ı İ ö ş ü` doğru değerlendirilir (`tr-TR` yerel ayarı, NFC normalizasyonu); Q ve F klavyede aynı şekilde çalışır (`event.key` kullanılır, `event.code` değil)
+- **Ölçümler:** net WPM, ham WPM, doğruluk, tutarlılık, CPM; yanlış / eksik / fazla karakter ayrı sayılır
+- **Sonuç ekranı:** saniye saniye WPM ve hata grafiği, Türkçe Q/F klavye ısı haritası, en çok zorlanılan 5 kelime, kişisel rekor kutlaması, PNG sonuç kartı ve Web Share API ile paylaşım
+- **İstatistikler (`/istatistik`):** mod bazında rekorlar, son 50 testin gelişim grafiği ve hareketli ortalaması, toplamlar, tüm zamanların ısı haritası, JSON dışa/içe aktarma
+- **Kısayollar:** `Tab` + `Enter` yeni test, `Esc` yeniden başlat, `Ctrl`+`Backspace` (Mac'te `Alt`+`Backspace`) kelimeyi sil
+- **Hile önleme:** yapıştırma, sürükle-bırak ve otomatik düzeltme engellenir; şüpheli sonuçlar (ham WPM > 300 veya robotik derecede düzenli vuruşlar) işaretlenir ve rekora sayılmaz
+- **Temalar:** koyu, açık, sepya, yüksek kontrast; yazı boyutu ve tuş sesi ayarı
+- **Erişilebilirlik:** klavyeyle tam kullanım, ekran okuyucu etiketleri, `prefers-reduced-motion` desteği, hatalar renge ek olarak alt çizgiyle gösterilir
+- **PWA:** manifest ve service worker ile çevrimdışı çalışır
+
+## Hesaplama yöntemi
+
+Standart olarak **5 karakter (boşluklar dahil) = 1 kelime** kabul edilir. Tüm hesaplar [`lib/stats.ts`](lib/stats.ts) içinde saf fonksiyonlardır; ara hesaplarda yuvarlama yapılmaz, sadece gösterilen sonuçlar tam sayıya yuvarlanır. Zamanlama `performance.now()` ile yapılır.
+
+| Ölçüm | Formül |
+| --- | --- |
+| Net WPM | (doğru kelimelerin karakterleri + aralarındaki boşluklar) ÷ 5 ÷ dakika |
+| Ham WPM | yazılan tüm karakterler ÷ 5 ÷ dakika |
+| CPM | net WPM ile aynı karakterler ÷ dakika |
+| Doğruluk | doğru tuş vuruşu ÷ toplam tuş vuruşu × 100 (sonradan silinen hatalar da sayılır) |
+| Tutarlılık | 100 − (saniyelik WPM değerlerinin değişkenlik katsayısı × 100), en az 0 |
+
+Örnek: 60 saniyede 250 doğru karakter → 250 ÷ 5 ÷ 1 = **50 WPM**.
+
+## Yerelde çalıştırma
+
+Gereksinimler: **Node.js 20+** ve **pnpm 9** (`corepack enable` ile etkinleştirebilirsin).
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+git clone https://github.com/yigitkrkyaa/tusla.git
+cd tusla
+pnpm install
+pnpm dev          # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Diğer komutlar:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+pnpm lint         # ESLint
+pnpm typecheck    # TypeScript (strict)
+pnpm test         # Vitest
+pnpm build        # production derlemesi
+pnpm start        # derlenmiş uygulamayı çalıştırır
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Vercel'e deploy
 
-## Learn More
+1. [vercel.com](https://vercel.com) adresinde GitHub hesabınla giriş yap.
+2. **Add New… → Project** seç ve listeden `tusla` reposunu **Import** et.
+3. Framework olarak **Next.js** otomatik algılanır; kurulum ve derleme komutları `vercel.json` içinde tanımlıdır (`pnpm install --frozen-lockfile`, `pnpm build`). Ayar değiştirmene gerek yok.
+4. (İsteğe bağlı) **Environment Variables** bölümüne `NEXT_PUBLIC_SITE_URL` ekle (ör. `https://tusla.vercel.app`). Eklemezsen Vercel'in production adresi otomatik kullanılır. Bu değer sitemap, robots ve Open Graph adreslerinde kullanılır.
+5. **Deploy**'a tıkla. Birkaç dakika sonra site yayında olur.
+6. Bundan sonra `main` dalına yapılan her push otomatik olarak production'a, diğer dallar ve PR'lar önizleme (preview) adresine deploy edilir.
 
-To learn more about Next.js, take a look at the following resources:
+Özel alan adı için: Proje → **Settings → Domains** → alan adını ekle ve gösterilen DNS kayıtlarını alan adı sağlayıcında tanımla.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Proje yapısı
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```
+app/                 Sayfalar (App Router), metadata, OG görseli, sitemap, robots, manifest
+  istatistik/        İstatistik sayfası
+components/          Arayüz bileşenleri (yazma alanı, sonuç ekranı, grafik, ısı haritası…)
+data/                Kelime listeleri ve cümleler (JSON)
+lib/
+  config.ts          Uygulama adı ve site adresi
+  stats.ts           WPM, doğruluk, tutarlılık hesapları (saf fonksiyonlar)
+  typing-engine.ts   Yazma motoru (reducer)
+  text-generator.ts  Metin üretici
+  turkish.ts         Türkçe karakter yardımcıları
+  storage.ts         localStorage + zod şemaları
+public/              Service worker ve ikonlar
+tests/               Vitest testleri
+```
 
-## Deploy on Vercel
+## Metin kaynakları
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Cümleler bu proje için özgün olarak yazılmıştır; atasözleri ve deyimler halk kültürünün ortak mirasıdır. Kitap, şarkı sözü veya makale alıntısı kullanılmamıştır.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Lisans
+
+[MIT](LICENSE)
